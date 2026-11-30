@@ -14,6 +14,18 @@ the versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 release from the entry below. Each release entry names the contained versions of the main tools and Alpine. The weekly
 `latest` builds are not listed here.
 
+## [1.2.1] - 2026-11-30
+
+### Contents
+
+- Vault `2.2.2`, kubectl `1.36.1`, Helm `3.22.1`, AWS CLI `2.34.63`
+- Docker CLI `29.9.3`, Docker Compose `5.7.2`, git `2.54.1`, Alpine `3.24.4`
+- Node.js `24.22.3`, npm `11.12.1`, Wrangler `4.169.1`, Python `3.14.10`, GNU sed `4.9`
+
+### Changed
+
+- Wrangler `4.169.1` (was `4.165.0`)
+
 ## [1.2.0] - 2026-11-20
 
 ### Contents
