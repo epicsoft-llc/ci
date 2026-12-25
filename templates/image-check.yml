@@ -1,0 +1,42 @@
+#### Checks published images: 'DEP:image' warns about updates, 'SEC:image' about known vulnerabilities that have a fix.
+#### Both only turn a pipeline yellow. Usage: image-check/README.md
+spec:
+  inputs:
+    images:
+      description: "The images as the registry names them, separated by spaces"
+      default: "$CI_REGISTRY_IMAGE:latest"
+    stage:
+      description: "A stage after the one that publishes the images"
+      default: check
+---
+.image-check:
+  stage: $[[ inputs.stage ]]
+  image: epicsoft/ci:latest
+  services: []
+  allow_failure:
+    exit_codes: 3
+  retry:
+    max: 1
+    when: runner_system_failure
+    exit_codes: 1
+  variables:
+    GIT_DEPTH: "1"
+    SYFT_REGISTRY_AUTH_AUTHORITY: $CI_REGISTRY
+    SYFT_REGISTRY_AUTH_USERNAME: gitlab-ci-token
+    SYFT_REGISTRY_AUTH_PASSWORD: $CI_JOB_TOKEN
+  before_script:
+    - apk --no-cache --quiet add syft
+    - curl -fsS --retry 3 -o /tmp/image-check.mjs "${CI_API_V4_URL}/projects/epicsoft-networks%2Fci/repository/files/image-check%2Fimage-check.mjs/raw?ref=main"
+  after_script: []
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+DEP:image:
+  extends: .image-check
+  script:
+    - node /tmp/image-check.mjs updates $[[ inputs.images ]]
+
+SEC:image:
+  extends: .image-check
+  script:
+    - node /tmp/image-check.mjs vulnerabilities $[[ inputs.images ]]

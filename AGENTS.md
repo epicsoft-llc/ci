@@ -4,9 +4,13 @@ Guidance for AI coding agents and contributors working in this repository.
 
 ## What this repository is
 
-There is no application source here. The repo produces the `epicsoft/ci` Docker image: the tools CI/CD jobs need, on
-the official `alpine` image. Everything is one Dockerfile and a GitLab CI pipeline; `README.md` is the published Docker
-Hub description and is uploaded by the pipeline, so it is part of the release artifact, not just documentation.
+The repo produces the `epicsoft/ci` Docker image: the tools CI/CD jobs need, on the official `alpine` image. It also
+holds the shared CI template `templates/image-check.yml` with its script (`image-check/`, own README): the image repositories
+include it from `main`, so **a push here changes their next pipeline** — run `node --test image-check/image-check.test.mjs` first.
+The script is not part of the image.
+
+The image itself is one Dockerfile and a GitLab CI pipeline; `README.md` is the published Docker Hub description and is
+uploaded by the pipeline, so it is part of the release artifact, not just documentation.
 
 | | |
 |---|---|
@@ -39,9 +43,11 @@ A release also moves `latest`. Versioning follows Semantic Versioning; the rules
 
 | Job | Trigger | Action |
 |---|---|---|
+| `image-check` | branch `main` | tests of the image check |
 | `latest` | branch `main` (push, weekly schedule) | build and test every platform, push `latest` to both registries |
 | `release` | tag `X.Y.Z` | fails unless `CHANGELOG.md` has `## [X.Y.Z] - <date>`; same build, pushes `X.Y.Z`, `X.Y`, `X` and `latest` to both registries |
 | `uploadReadme` | branch `main` | README as Docker Hub description, at most 25,000 bytes |
+| `DEP:image`, `SEC:image` | branch `main` | warn about updates and known vulnerabilities in the published `latest` |
 | `github-release` | tag `X.Y.Z`, after `release` | waits for the tag on GitHub, creates the release from the `CHANGELOG.md` entry |
 
 Each platform is built, loaded and tested **before** the push, which reuses those layers from the builder cache — a

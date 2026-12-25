@@ -1,6 +1,11 @@
 stages:
+  - test
   - build
   - release
+  - check
+
+include:
+  - local: templates/image-check.yml
 
 image: docker:latest
 
@@ -28,6 +33,17 @@ after_script:
 .tag:
   rules:
     - if: $CI_COMMIT_TAG =~ /^\d+\.\d+\.\d+$/
+
+#### The check for images that other repositories include, see image-check/README.md
+image-check:
+  extends: .branch
+  stage: test
+  image: epicsoft/ci:latest
+  services: []
+  before_script: []
+  after_script: []
+  script:
+    - node --test image-check/image-check.test.mjs
 
 #### Each platform is built, loaded and tested before the push, which reuses those layers from the builder cache.
 #### The test: every tool of the image has to start. buildx reaches the TLS-secured dind only through a context.
