@@ -1,0 +1,5 @@
+{
+  "ignore": [
+    { "id": "undici", "reason": "bundled in npm and wrangler with a fixed version, they only talk to the npm registry and Cloudflare", "until": "2027-01-31" }
+  ]
+}

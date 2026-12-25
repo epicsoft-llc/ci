@@ -16,6 +16,7 @@ const IGNORE_FILE = '.image-check.json';
 const SBOM_LIMIT = 512 * 1024 * 1024;
 const PARALLEL = 6;
 const OPEN = 3;
+const MAX_LISTED = 5;
 const run = promisify(execFile);
 const ENTRY_START = '{"cve":{"id":"';
 const PRE_RELEASE = /^(alpha|beta|canary|cr|dev|m|milestone|next|pre|preview|rc|snapshot)$/;
@@ -360,6 +361,16 @@ export function readIgnore(text, today) {
   return new Set(ignore.filter(({ until }) => until >= today).map(({ id }) => id));
 }
 
+// One line per package: a browser alone brings more than fifty at a time.
+export function summarize(vulnerabilities) {
+  return [...Map.groupBy(vulnerabilities, ({ name, version }) => `${name} ${version}`)].map(([title, items]) => {
+    const latest = items.map((item) => item.latest).sort(compareVersions).at(-1);
+    const scores = new Map(items.toSorted((left, right) => right.score - left.score || left.id.localeCompare(right.id)).map(({ id, score }) => [id, score]));
+    const listed = [...scores].slice(0, MAX_LISTED).map(([id, score]) => `${id} (${score})`).join(', ');
+    return `${title}, fixed in ${latest}: ${listed}${scores.size > MAX_LISTED ? ` and ${scores.size - MAX_LISTED} more` : ''}`;
+  });
+}
+
 function print(title, lines) {
   console.log(`\n${title}`);
   for (const line of lines.length ? [...new Set(lines)].sort() : ['nothing open']) {
@@ -378,13 +389,13 @@ async function checkUpdates(images, ignored) {
 
 async function checkVulnerabilities(images, ignored) {
   const open = (await readFeed(indexByProduct(images))).filter(({ id, name, score }) => score >= MIN_SCORE && !ignored.has(id) && !ignored.has(name));
-  for (const { image, distro } of images) {
-    print(image, open.filter((item) => item.image === image).map(({ name, version, latest, id, score }) => `${name} ${version}: ${id} (${score}), fixed in ${latest}`));
-    if (distro.id !== 'alpine') {
-      console.log(`  (packages of ${distro.id}: see the check for updates, their fixes keep the old version number)`);
+  for (const { image, artifacts } of images) {
+    print(image, summarize(open.filter((item) => item.image === image)));
+    if (artifacts.some(({ type }) => type === 'deb')) {
+      console.log('  (Debian and Ubuntu packages: see the check for updates, their fixes keep the old version number)');
     }
   }
-  return open.length;
+  return new Set(open.map(({ image, name, version, id }) => [image, name, version, id].join(' '))).size;
 }
 
 async function main([mode, ...names]) {

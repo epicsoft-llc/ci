@@ -3,7 +3,7 @@ import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import {
   compareApk, compareDeb, compareVersions, findGlobalNpm, findOutdated, findVulnerabilities, indexByProduct, parseApkIndex, parseDebPackages, readBaseImages,
-  readEntries, readGoModules, readIgnore, readLockfile,
+  readEntries, readGoModules, readIgnore, readLockfile, summarize,
 } from './image-check.mjs';
 
 const assertAscending = (compare, versions) => {
@@ -117,4 +117,12 @@ test('an ignored finding needs a reason and an end', () => {
   assert.ok(read({ id: 'CVE-2026-0001', reason: 'not reachable', until: '2027-03-01' }).has('CVE-2026-0001'));
   assert.equal(read({ id: 'CVE-2026-0001', reason: 'not reachable', until: '2026-12-24' }).size, 0);
   assert.throws(() => read({ id: 'CVE-2026-0001', until: '2027-03-01' }), /needs id, reason and until/);
+});
+
+test('the findings of a package stand in one line, the worst first', () => {
+  const find = (id, score, latest) => ({ name: 'chromium', version: '159.0.1', id, score, latest });
+  assert.deepEqual(summarize([find('CVE-1', 7.5, '159.0.2'), find('CVE-2', 9.6, '159.0.10'), find('CVE-2', 9.6, '159.0.10')]), [
+    'chromium 159.0.1, fixed in 159.0.10: CVE-2 (9.6), CVE-1 (7.5)',
+  ]);
+  assert.match(summarize([1, 2, 3, 4, 5, 6, 7].map((number) => find(`CVE-${number}`, 8, '159.0.2')))[0], /CVE-5 \(8\) and 2 more$/);
 });
