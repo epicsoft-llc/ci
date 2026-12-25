@@ -21,12 +21,12 @@ contained versions are listed in the [changelog](https://gitlab.com/epicsoft-net
 
 | Tag | Content |
 |---|---|
-| `1.2.2` | exactly this build - **use this in production** |
+| `1.2.3` | exactly this build - **use this in production** |
 | `1.2`, `1` | newest release of that line |
 | `latest` | the `main` branch, rebuilt weekly on `alpine:latest`, also moved by every release |
 
-`1.2.2` contains Vault `2.2.2`, kubectl `1.37.4`, Helm `3.22.2`, AWS CLI `2.40.2`, Docker CLI `29.10.2`, Docker Compose
-`5.8.1`, git `2.56.1`, Node.js `26.15.0`, Wrangler `4.173.1`, Python `3.14.11` and Alpine `3.25.0`.
+`1.2.3` contains Vault `2.2.3`, kubectl `1.37.4`, Helm `3.22.2`, AWS CLI `2.40.2`, Docker CLI `29.10.2`, Docker Compose
+`5.8.1`, git `2.56.1`, Node.js `26.15.1`, Wrangler `4.177.0`, Python `3.14.11` and Alpine `3.25.1`.
 
 ## Tools
 
