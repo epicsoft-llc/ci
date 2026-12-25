@@ -2,7 +2,7 @@
 // Checks published images without starting them: which packages have an update, which carry a known vulnerability.
 //   image-check.mjs updates|vulnerabilities <image>...
 // Exit codes: 0 nothing open, 3 something open, 1 the check itself failed. Usage and rules: README.md.
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +14,7 @@ const FEED = process.env.IMAGE_CHECK_FEED ?? 'https://nvd.epicsoft.one';
 const MIN_SCORE = Number(process.env.IMAGE_CHECK_MIN_SCORE ?? 7);
 const IGNORE_FILE = '.image-check.json';
 const SBOM_LIMIT = 512 * 1024 * 1024;
+const UNPACKED_LIMIT = 256 * 1024 * 1024;
 const PARALLEL = 6;
 const OPEN = 3;
 const MAX_LISTED = 5;
@@ -56,7 +57,10 @@ async function fetchOk(url) {
 
 const fetchJson = async (url) => (await fetchOk(url)).json();
 
-const fetchGunzipped = async (url) => gunzipSync(Buffer.from(await (await fetchOk(url)).arrayBuffer())).toString('latin1');
+// Debian offers some of its indexes only as .xz, which Node.js cannot read itself.
+const unpack = (url, content) => (url.endsWith('.xz') ? execFileSync('xzcat', { input: content, maxBuffer: UNPACKED_LIMIT }) : gunzipSync(content));
+
+const fetchUnpacked = async (url) => unpack(url, Buffer.from(await (await fetchOk(url)).arrayBuffer())).toString('latin1');
 
 async function mapParallel(items, work) {
   const results = [];
@@ -179,13 +183,13 @@ function getIndexUrls({ id, versionID, versionCodename }) {
   }
   if (id === 'debian') {
     return [
-      ...['', '-updates'].map((suite) => `https://deb.debian.org/debian/dists/${versionCodename}${suite}/main/binary-amd64/Packages.gz`),
-      `https://security.debian.org/debian-security/dists/${versionCodename}-security/main/binary-amd64/Packages.gz`,
+      ...['', '-updates'].map((suite) => `https://deb.debian.org/debian/dists/${versionCodename}${suite}/main/binary-amd64/Packages.xz`),
+      `https://security.debian.org/debian-security/dists/${versionCodename}-security/main/binary-amd64/Packages.xz`,
     ];
   }
   if (id === 'ubuntu') {
     return ['', '-updates', '-security'].flatMap((suite) => UBUNTU_COMPONENTS.map(
-      (component) => `https://archive.ubuntu.com/ubuntu/dists/${versionCodename}${suite}/${component}/binary-amd64/Packages.gz`,
+      (component) => `https://archive.ubuntu.com/ubuntu/dists/${versionCodename}${suite}/${component}/binary-amd64/Packages.xz`,
     ));
   }
   return [];
@@ -198,7 +202,7 @@ function getIndex(distro) {
   const key = urls.join(' ');
   if (!indexes.has(key)) {
     const parse = distro.id === 'alpine' ? parseApkIndex : parseDebPackages;
-    indexes.set(key, Promise.all(urls.map(fetchGunzipped)).then((texts) => texts.reduce((packages, text) => parse(text, packages), new Map())));
+    indexes.set(key, Promise.all(urls.map(fetchUnpacked)).then((texts) => texts.reduce((packages, text) => parse(text, packages), new Map())));
   }
   return indexes.get(key);
 }
